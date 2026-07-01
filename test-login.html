@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Staff Login Test (Firebase Phone Auth)</title>
+<style>
+  body { font-family: sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
+  fieldset { margin-bottom: 20px; }
+  input { width: 100%; padding: 8px; margin: 6px 0; box-sizing: border-box; }
+  button { padding: 8px 16px; cursor: pointer; }
+  pre { background: #f4f4f4; padding: 12px; white-space: pre-wrap; word-break: break-all; }
+  label { font-size: 13px; color: #555; }
+</style>
+</head>
+<body>
+<h2>Staff Login Test</h2>
+
+<fieldset>
+  <legend>1. Firebase web app config</legend>
+  <label>apiKey</label>
+  <input id="apiKey" placeholder="AIzaSy..." />
+  <label>authDomain</label>
+  <input id="authDomain" value="dentistry-de754.firebaseapp.com" />
+  <label>projectId</label>
+  <input id="projectId" value="dentistry-de754" />
+  <label>appId</label>
+  <input id="appId" placeholder="1:xxxxx:web:xxxxx" />
+</fieldset>
+
+<fieldset>
+  <legend>2. Backend URL</legend>
+  <label>Login endpoint</label>
+  <input id="apiUrl" value="http://localhost:4000/backend/api/v1/auth/login" />
+</fieldset>
+
+<fieldset>
+  <legend>3. Phone sign-in</legend>
+  <label>Phone number (E.164, e.g. +18329561314)</label>
+  <input id="phoneNumber" placeholder="+18329561314" />
+  <button id="sendOtpBtn">Send OTP</button>
+  <div id="recaptcha-container"></div>
+
+  <div id="otpBlock" style="display:none; margin-top:16px;">
+    <label>OTP code</label>
+    <input id="otpCode" placeholder="123456" />
+    <button id="verifyOtpBtn">Verify OTP &amp; Login</button>
+  </div>
+</fieldset>
+
+<h3>Log</h3>
+<pre id="log"></pre>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import {
+    getAuth,
+    RecaptchaVerifier,
+    signInWithPhoneNumber
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+  const logEl = document.getElementById("log");
+  const log = (label, data) => {
+    logEl.textContent += `\n--- ${label} ---\n${typeof data === "string" ? data : JSON.stringify(data, null, 2)}\n`;
+  };
+
+  let app, auth, confirmationResult;
+
+  const getFirebaseConfig = () => ({
+    apiKey: document.getElementById("apiKey").value.trim(),
+    authDomain: document.getElementById("authDomain").value.trim(),
+    projectId: document.getElementById("projectId").value.trim(),
+    appId: document.getElementById("appId").value.trim()
+  });
+
+  document.getElementById("sendOtpBtn").addEventListener("click", async () => {
+    try {
+      const phoneNumber = document.getElementById("phoneNumber").value.trim();
+      if (!phoneNumber) return log("error", "Enter a phone number first");
+
+      app = initializeApp(getFirebaseConfig());
+      auth = getAuth(app);
+
+      const verifier = new RecaptchaVerifier(auth, "recaptcha-container", {
+        size: "normal"
+      });
+
+      confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, verifier);
+      document.getElementById("otpBlock").style.display = "block";
+      log("otp sent", "Check your phone for the SMS code");
+    } catch (err) {
+      log("send OTP error", err.message || err);
+    }
+  });
+
+  document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
+    try {
+      const code = document.getElementById("otpCode").value.trim();
+      const result = await confirmationResult.confirm(code);
+      const id_token = await result.user.getIdToken();
+      log("firebase id_token", id_token);
+
+      const apiUrl = document.getElementById("apiUrl").value.trim();
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_token })
+      });
+      const body = await res.json();
+      log(`backend response (HTTP ${res.status})`, body);
+    } catch (err) {
+      log("verify/login error", err.message || err);
+    }
+  });
+</script>
+</body>
+</html>
