@@ -7,7 +7,7 @@ const router = express.Router();
  * /master/{type}:
  *   get:
  *     summary: get master data
- *     description: Returns the list of values for a whitelisted master/seeder table (e.g. role_master, relationship_master, appointment_status_master)
+ *     description: Returns the list of values for a whitelisted master/seeder table (e.g. role, relationship, appointmentStatus)
  *     tags:
  *       - Master
  *     parameters:
@@ -16,7 +16,9 @@ const router = express.Router();
  *         required: true
  *         schema:
  *           type: string
- *         example: role_master
+ *           # keep in sync with utils/masterConfig.js keys
+ *           enum: [role, relationship, appointmentStatus]
+ *         example: role
  *     responses:
  *       200:
  *         description: successfull response
