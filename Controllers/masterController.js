@@ -2,7 +2,7 @@ const { getTableList } = require('../utils/dbQueries');
 const { sendSuccess, sendAPIError, sendError } = require('../utils/responseStatus');
 const MASTER_CONFIG = require('../utils/masterConfig');
 
-// returns data for a single whitelisted master type, e.g. /master/role_master
+// returns data for a single whitelisted master type, e.g. /master/role
 const getMasterData = async (req, res) => {
     try {
         const { type } = req.params;
