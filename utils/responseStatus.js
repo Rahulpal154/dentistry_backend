@@ -1,6 +1,6 @@
 
 
-let sendSuccess = function(res, message, data) {
+let sendSuccess = function(res, message, data, statusCode = 200) {
     const response = {
         status: 1,
         message: message
@@ -10,7 +10,7 @@ let sendSuccess = function(res, message, data) {
         response.data = data;
     }
 
-    res.status(200).json(response);
+    res.status(statusCode).json(response);
 }
 
 
