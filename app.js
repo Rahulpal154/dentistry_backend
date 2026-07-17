@@ -124,8 +124,9 @@ app.use((err, req, res, next) => {
 
   // We send a CLEAN, generic message to the user/ZAP
   res.status(err.status || 500).json({
-    status: 0,
-    message: "An internal error occurred. Please contact support." 
+    success: false,
+    message: err.message || "Internal Server Error"
+    // message: "An internal error occurred. Please contact support." 
     // Notice: We do NOT send err.stack or err.message here!
   });
 });
@@ -133,20 +134,22 @@ app.use((err, req, res, next) => {
 const { exec } = require('child_process');
 // const { startCronJobs } = require('./services/cronService');
 
-(async function () {
-    await new Promise((resolve, reject) => {
-        const migrate = exec(
-            'sequelize db:migrate',
-            { env: process.env },
-            err => (err ? reject(err) : resolve())
-        );
+// Used to Run migration everytime 
 
-        // Forward stdout+stderr to this process
-        migrate.stdout.pipe(process.stdout);
-        migrate.stderr.pipe(process.stderr);
-    });
-    // startCronJobs();
-}());
+// (async function () {
+//     await new Promise((resolve, reject) => {
+//         const migrate = exec(
+//             'sequelize db:migrate',
+//             { env: process.env },
+//             err => (err ? reject(err) : resolve())
+//         );
+
+//         // Forward stdout+stderr to this process
+//         migrate.stdout.pipe(process.stdout);
+//         migrate.stderr.pipe(process.stderr);
+//     });
+//     // startCronJobs();
+// }());
 
 
 module.exports = app;

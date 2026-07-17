@@ -10,7 +10,10 @@
     "local": "cross-env NODE_ENV=local node ./bin/www",
     "mocha": "cross-env NODE_ENV=local mocha --timeout 25000 --colors",
     "test:awesome": "mocha --reporter mochawesome || true",
-    "open:report": "open mochawesome-report/mochawesome.html"
+    "open:report": "open mochawesome-report/mochawesome.html",
+    "migrate:local": "sequelize db:migrate --env local",
+    "test:clinics": "cross-env NODE_ENV=test jest tests/clinics.test.js --runInBand --detectOpenHandles",
+    "test:procedures": "cross-env NODE_ENV=test jest tests/procedures.test.js --runInBand --detectOpenHandles"
   },
   "keywords": [],
   "author": "",
