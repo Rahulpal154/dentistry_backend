@@ -27,6 +27,9 @@ const createClinic = async (data) => {
 
     return clinic;
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };
@@ -63,6 +66,9 @@ const getAllClinics = async (options = {}) => {
       }
     };
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };
@@ -75,6 +81,9 @@ const getClinicById = async (clinicId) => {
     const clinic = await Clinic.findByPk(clinicId);
     return clinic;
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };
@@ -87,7 +96,9 @@ const updateClinic = async (clinicId, data) => {
     const clinic = await Clinic.findByPk(clinicId);
 
     if (!clinic) {
-      throw new Error('Clinic not found');
+      const err = new Error("Clinic not found");
+      err.status = 404;
+      throw err;
     }
 
     // If updating name, check for duplicates
@@ -96,7 +107,9 @@ const updateClinic = async (clinicId, data) => {
         where: { name: data.name }
       });
       if (existing) {
-        throw new Error('Clinic with this name already exists');
+        const err = new Error("Clinic with this name already exists");
+        err.status = 400;
+        throw err;
       }
     }
 
@@ -107,6 +120,9 @@ const updateClinic = async (clinicId, data) => {
 
     return clinic;
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };
@@ -119,12 +135,17 @@ const deleteClinic = async (clinicId) => {
     const clinic = await Clinic.findByPk(clinicId);
 
     if (!clinic) {
-      throw new Error('Clinic not found');
+      const err = new Error("Clinic not found");
+      err.status = 404;
+      throw err;
     }
 
     await clinic.destroy();
     return true;
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };

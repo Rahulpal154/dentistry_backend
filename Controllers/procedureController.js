@@ -1,142 +1,133 @@
-const { Procedure } = require('../models');
+/**
+ * Procedure Controller
+ * All validation is handled in routes
+ * This controller only handles business logic
+ */
+
+const { matchedData } = require('express-validator');
+const { handleValidationErrors } = require('../utils/helper');
+const { sendSuccess, sendError, sendAPIError } = require('../utils/responseStatus');
 const procedureService = require('../services/procedureService');
-const responseHandler = require('../utils/responseHandler');
-const errorHandler = require('../utils/errorHandler');
 
 /**
  * Create a new procedure
- * POST /procedures
+ * POST /api/v1/procedures
  */
-const createProcedure = async (req, res, next) => {
+const createProcedure = async (req, res) => {
   try {
-    const { name, procedure_time } = req.body;
+    if (handleValidationErrors(req, res)) return;
+    const data = matchedData(req);
 
-    // Validate required fields
-    if (!name || name.trim() === '') {
-      return responseHandler.error(res, 'Procedure name is required', 400);
-    }
-
-    const procedure = await procedureService.createProcedure({
-      name: name.trim(),
-      procedure_time: procedure_time || null
-    });
-
-    responseHandler.success(res, procedure, 'Procedure created successfully', 201);
+    const procedure = await procedureService.createProcedure(data, req.decodedToken.staff_id);
+    return sendSuccess(res, 'Procedure created successfully', procedure, 201);
   } catch (error) {
-    next(error);
+    console.log(error);
+    if (error.status) {
+      return sendAPIError(res, error.status, error.message);
+    }
+    return sendError(res);
   }
 };
 
 /**
- * Get all procedures with pagination
- * GET /procedures?page=1&limit=10
+ * Get procedure by ID
+ * GET /api/v1/procedures/:procedure_id
  */
-const getAllProcedures = async (req, res, next) => {
+const getProcedureById = async (req, res) => {
   try {
-    const { page = 1, limit = 10, search } = req.query;
+    if (handleValidationErrors(req, res)) return;
+    const { procedure_id } = matchedData(req);
 
-    const result = await procedureService.getAllProcedures({
-      page: parseInt(page),
-      limit: parseInt(limit),
-      search: search ? search.trim() : null
-    });
-
-    responseHandler.success(res, result, 'Procedures retrieved successfully');
-  } catch (error) {
-    next(error);
-  }
-};
-
-/**
- * Get a procedure by ID
- * GET /procedures/:procedureId
- */
-const getProcedureById = async (req, res, next) => {
-  try {
-    const { procedureId } = req.params;
-
-    if (!procedureId || isNaN(procedureId)) {
-      return responseHandler.error(res, 'Invalid procedure ID', 400);
-    }
-
-    const procedure = await procedureService.getProcedureById(procedureId);
-
+    const procedure = await procedureService.getProcedureById(procedure_id, req.decodedToken.staff_id);
     if (!procedure) {
-      return responseHandler.error(res, 'Procedure not found', 404);
+      return sendAPIError(res, 404, 'Procedure not found');
     }
 
-    responseHandler.success(res, procedure, 'Procedure retrieved successfully');
+    return sendSuccess(res, 'Procedure fetched successfully', procedure);
   } catch (error) {
-    next(error);
+    console.log(error);
+    if (error.status) {
+      return sendAPIError(res, error.status, error.message);
+    }
+    return sendError(res);
   }
 };
 
 /**
- * Update a procedure
- * PUT /procedures/:procedureId
+ * Get all procedures
+ * GET /api/v1/procedures
  */
-const updateProcedure = async (req, res, next) => {
+const getAllProcedures = async (req, res) => {
   try {
-    const { procedureId } = req.params;
-    const { name, procedure_time } = req.body;
+    if (handleValidationErrors(req, res)) return;
+    const { search, page, limit } = matchedData(req);
 
-    if (!procedureId || isNaN(procedureId)) {
-      return responseHandler.error(res, 'Invalid procedure ID', 400);
-    }
+    const procedures = await procedureService.getAllProcedures({
+      page: page || 1,
+      limit: limit || 10,
+      search: search || null
+    }, req.decodedToken.staff_id);
 
-    // Check if procedure exists
-    const existingProcedure = await procedureService.getProcedureById(procedureId);
-    if (!existingProcedure) {
-      return responseHandler.error(res, 'Procedure not found', 404);
-    }
-
-    // Validate at least one field is provided
-    if ((!name || name.trim() === '') && procedure_time === undefined) {
-      return responseHandler.error(res, 'At least one field (name or procedure_time) must be provided', 400);
-    }
-
-    const updateData = {};
-    if (name && name.trim() !== '') updateData.name = name.trim();
-    if (procedure_time !== undefined) updateData.procedure_time = procedure_time;
-
-    const updatedProcedure = await procedureService.updateProcedure(procedureId, updateData);
-
-    responseHandler.success(res, updatedProcedure, 'Procedure updated successfully');
+    return sendSuccess(res, 'Procedures fetched successfully', procedures);
   } catch (error) {
-    next(error);
+    console.log(error);
+    if (error.status) {
+      return sendAPIError(res, error.status, error.message);
+    }
+    return sendError(res);
   }
 };
 
 /**
- * Delete a procedure
- * DELETE /procedures/:procedureId
+ * Update procedure
+ * PUT /api/v1/procedures/:procedure_id
  */
-const deleteProcedure = async (req, res, next) => {
+const updateProcedure = async (req, res) => {
   try {
-    const { procedureId } = req.params;
+    if (handleValidationErrors(req, res)) return;
+    const { procedure_id, ...updateData } = matchedData(req);
 
-    if (!procedureId || isNaN(procedureId)) {
-      return responseHandler.error(res, 'Invalid procedure ID', 400);
+    const procedure = await procedureService.updateProcedure(procedure_id, updateData, req.decodedToken.staff_id);
+    if (!procedure) {
+      return sendAPIError(res, 404, 'Procedure not found');
     }
 
-    // Check if procedure exists
-    const existingProcedure = await procedureService.getProcedureById(procedureId);
-    if (!existingProcedure) {
-      return responseHandler.error(res, 'Procedure not found', 404);
-    }
-
-    await procedureService.deleteProcedure(procedureId);
-
-    responseHandler.success(res, null, 'Procedure deleted successfully', 200);
+    return sendSuccess(res, 'Procedure updated successfully', procedure);
   } catch (error) {
-    next(error);
+    console.log(error);
+    if (error.status) {
+      return sendAPIError(res, error.status, error.message);
+    }
+    return sendError(res);
   }
 };
 
-module.exports = {
-  createProcedure,
-  getAllProcedures,
-  getProcedureById,
-  updateProcedure,
-  deleteProcedure
+/**
+ * Delete procedure
+ * DELETE /api/v1/procedures/:procedure_id
+ */
+const deleteProcedure = async (req, res) => {
+  try {
+    if (handleValidationErrors(req, res)) return;
+    const { procedure_id } = matchedData(req);
+
+    const result = await procedureService.deleteProcedure(procedure_id, req.decodedToken.staff_id);
+    if (!result) {
+      return sendAPIError(res, 404, 'Procedure not found');
+    }
+
+    return sendSuccess(res, 'Procedure deleted successfully');
+  } catch (error) {
+    console.log(error);
+    if (error.status) {
+      return sendAPIError(res, error.status, error.message);
+    }
+    return sendError(res);
+  }
 };
+
+exports.createProcedure = createProcedure;
+exports.getProcedureById = getProcedureById;
+exports.getAllProcedures = getAllProcedures;
+exports.updateProcedure = updateProcedure;
+exports.deleteProcedure = deleteProcedure;

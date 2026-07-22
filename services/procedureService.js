@@ -1,45 +1,90 @@
-const { Procedure } = require('../models');
+const { Procedure, Clinic, StaffClinicMap } = require('../models');
 const { Op } = require('sequelize');
 
 /**
- * Create a new procedure
+ * Create a new procedure for a clinic
  */
-const createProcedure = async (data) => {
+const createProcedure = async (data, staffId) => {
   try {
-    // Check if procedure with same name already exists
+    // Get user's clinic from staff_clinic_map
+    const staffClinic = await StaffClinicMap.findOne({
+      where: { staff_id: staffId }
+    });
+
+    if (!staffClinic) {
+      const err = new Error("Staff not associated with any clinic");
+      err.status = 403;
+      throw err;
+    }
+
+    const clinicId = staffClinic.clinic_id;
+
+    // Check if procedure with same name already exists in this clinic only
     const existing = await Procedure.findOne({
-      where: { name: data.name }
+      where: { 
+        clinic_id: clinicId,
+        name: data.name 
+      }
     });
 
     if (existing) {
-    //   throw new Error('Procedure with this name already exists');
-        const err = new Error("Procedure with this name already exists");
-        err.status = 400;
-        throw err;
+      const err = new Error("Procedure with this name already exists in your clinic");
+      err.status = 400;
+      throw err;
+    }
+
+    if (
+      data.procedure_time !== undefined &&
+      data.procedure_time !== null &&
+      data.procedure_time < 0
+    ) {
+      const err = new Error("Procedure time cannot be negative");
+      err.status = 400;
+      throw err;
     }
 
     const procedure = await Procedure.create({
+      clinic_id: clinicId,
       name: data.name,
-      procedure_time: data.procedure_time || null,
+      procedure_time: data.procedure_time ?? null,
       created_on: Date.now(),
       updated_on: Date.now()
     });
 
     return procedure;
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };
 
 /**
- * Get all procedures with pagination and search
+ * Get all procedures for user's clinic with pagination and search
  */
-const getAllProcedures = async (options = {}) => {
+const getAllProcedures = async (options = {}, staffId) => {
   try {
     const { page = 1, limit = 10, search = null } = options;
     const offset = (page - 1) * limit;
 
-    const where = {};
+    // Get user's clinic
+    const staffClinic = await StaffClinicMap.findOne({
+      where: { staff_id: staffId }
+    });
+
+    if (!staffClinic) {
+      const err = new Error("Staff not associated with any clinic");
+      err.status = 403;
+      throw err;
+    }
+
+    const clinicId = staffClinic.clinic_id;
+
+    const where = {
+      clinic_id: clinicId
+    };
+
     if (search) {
       where.name = {
         [Op.like]: `%${search}%`
@@ -63,41 +108,99 @@ const getAllProcedures = async (options = {}) => {
       }
     };
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };
 
 /**
- * Get a procedure by ID
+ * Get a procedure by ID (must belong to user's clinic)
  */
-const getProcedureById = async (procedureId) => {
+const getProcedureById = async (procedureId, staffId) => {
   try {
-    const procedure = await Procedure.findByPk(procedureId);
-    return procedure;
-  } catch (error) {
-    throw error;
-  }
-};
+    // Get user's clinic
+    const staffClinic = await StaffClinicMap.findOne({
+      where: { staff_id: staffId }
+    });
 
-/**
- * Update a procedure
- */
-const updateProcedure = async (procedureId, data) => {
-  try {
-    const procedure = await Procedure.findByPk(procedureId);
-
-    if (!procedure) {
-      throw new Error('Procedure not found');
+    if (!staffClinic) {
+      const err = new Error("Staff not associated with any clinic");
+      err.status = 403;
+      throw err;
     }
 
-    // If updating name, check for duplicates
+    const procedure = await Procedure.findOne({
+      where: {
+        procedure_id: procedureId,
+        clinic_id: staffClinic.clinic_id
+      }
+    });
+
+    return procedure;
+  } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
+    throw error;
+  }
+};
+
+/**
+ * Update a procedure (must belong to user's clinic)
+ */
+const updateProcedure = async (procedureId, data, staffId) => {
+  try {
+    // Get user's clinic
+    const staffClinic = await StaffClinicMap.findOne({
+      where: { staff_id: staffId }
+    });
+
+    if (!staffClinic) {
+      const err = new Error("Staff not associated with any clinic");
+      err.status = 403;
+      throw err;
+    }
+
+    const clinicId = staffClinic.clinic_id;
+
+    const procedure = await Procedure.findOne({
+      where: {
+        procedure_id: procedureId,
+        clinic_id: clinicId
+      }
+    });
+
+    if (!procedure) {
+      const err = new Error("Procedure not found");
+      err.status = 404;
+      throw err;
+    }
+
+    // If updating name, check for duplicates only within same clinic
     if (data.name && data.name !== procedure.name) {
       const existing = await Procedure.findOne({
-        where: { name: data.name }
+        where: {
+          clinic_id: clinicId,
+          name: data.name
+        }
       });
       if (existing) {
-        throw new Error('Procedure with this name already exists');
+        const err = new Error("Procedure with this name already exists in your clinic");
+        err.status = 400;
+        throw err;
       }
+    }
+
+    if (
+      data.procedure_time !== undefined &&
+      data.procedure_time !== null &&
+      data.procedure_time < 0
+    ) {
+      const err = new Error("Procedure time cannot be negative");
+      err.status = 400;
+      throw err;
     }
 
     await procedure.update({
@@ -107,24 +210,48 @@ const updateProcedure = async (procedureId, data) => {
 
     return procedure;
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };
 
 /**
- * Delete a procedure
+ * Delete a procedure (must belong to user's clinic)
  */
-const deleteProcedure = async (procedureId) => {
+const deleteProcedure = async (procedureId, staffId) => {
   try {
-    const procedure = await Procedure.findByPk(procedureId);
+    // Get user's clinic
+    const staffClinic = await StaffClinicMap.findOne({
+      where: { staff_id: staffId }
+    });
+
+    if (!staffClinic) {
+      const err = new Error("Staff not associated with any clinic");
+      err.status = 403;
+      throw err;
+    }
+
+    const procedure = await Procedure.findOne({
+      where: {
+        procedure_id: procedureId,
+        clinic_id: staffClinic.clinic_id
+      }
+    });
 
     if (!procedure) {
-      throw new Error('Procedure not found');
+      const err = new Error("Procedure not found");
+      err.status = 404;
+      throw err;
     }
 
     await procedure.destroy();
     return true;
   } catch (error) {
+    if (error.name === "SequelizeValidationError") {
+      error.status = 400;
+    }
     throw error;
   }
 };

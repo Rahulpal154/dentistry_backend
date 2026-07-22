@@ -9,10 +9,19 @@ module.exports = (sequelize, DataTypes) => {
         primaryKey: true,
         autoIncrement: true
       },
+      clinic_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        validate: {
+          isInt: {
+            msg: 'Clinic ID must be a valid integer'
+          }
+        },
+        comment: 'Foreign key to clinics table'
+      },
       name: {
         type: DataTypes.STRING(255),
         allowNull: false,
-        unique: true,
         validate: {
           notEmpty: {
             msg: 'Procedure name cannot be empty'
@@ -42,11 +51,26 @@ module.exports = (sequelize, DataTypes) => {
     {
       tableName: 'procedures',
       timestamps: false,
-      sequelize
+      sequelize,
+      indexes: [
+        {
+          unique: true,
+          fields: ['clinic_id', 'name'],
+          name: 'unique_clinic_procedure_name'
+        }
+      ]
     }
   );
 
   Procedure.associate = (models) => {
+    // A procedure belongs to a clinic
+    if (models.Clinic) {
+      Procedure.belongsTo(models.Clinic, {
+        foreignKey: 'clinic_id',
+        as: 'clinic'
+      });
+    }
+
     // A procedure can be used in many appointments
     if (models.Appointment) {
       Procedure.hasMany(models.Appointment, {
